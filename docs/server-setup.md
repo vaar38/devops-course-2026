@@ -223,3 +223,38 @@ location /app/ {
 Статический ресурс / сохранён.
 Приложение доступно через https://devops.local/app/,
 проверка работоспособности — /app/health.
+
+
+## 10. Ansible
+
+Проект находится в каталоге `ansible/`. Управляющий узел — Ubuntu в WSL.
+Управляемый узел — `devops-vm` (Ubuntu Server 24.04), адрес `192.168.56.101`,
+порт SSH `22`.
+
+- `inventory/bootstrap.ini` используется для первого запуска от `vatanshoev`
+  с интерактивным вводом пароля.
+- `inventory/prod.ini` используется для последующих запусков от `devops`
+  по SSH-ключу `~/.ssh/devops_vm`.
+
+Роль `base` устанавливает базовые пакеты и Docker Engine. Роль `ssh` настраивает
+пользователя `devops`, доступ по ключу, sudo и UFW. Роль `nginx` настраивает
+обратный прокси, а роль `app` загружает образ, запускает контейнер и проверяет `/health`.
+
+Образ — `ghcr.io/vaar38/devops-ci-app`.
+Тег — `6d8bb463e6a4c2b9f27a1a77d8b882ae967513f2`.
+Пакет GHCR доступен для чтения. Порт контейнера `5000` опубликован на
+`127.0.0.1:5000` внутри VM. Через Nginx проверка доступна по адресу
+`http://192.168.56.101/health`.
+
+Команды выполняются из каталога `ansible/`.
+
+```bash
+# Первичный запуск
+ansible-playbook -i inventory/bootstrap.ini site.yml --ask-pass --ask-become-pass
+
+# Повторный запуск
+ansible-playbook site.yml
+
+# Аудит без изменения конфигурации
+ansible-playbook verify.yml
+```
